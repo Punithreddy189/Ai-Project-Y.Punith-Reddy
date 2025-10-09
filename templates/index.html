@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Text Summarizer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary-gradient: linear-gradient(90deg, rgba(128,73,222,1) 0%, rgba(198,61,219,1) 100%); --light-lavender: #f7f5ff; --dark-purple: #3a2d5c; --light-gray: #a09cb0; }
+        body { font-family: 'Poppins', sans-serif; background-color: var(--light-lavender); color: var(--dark-purple); display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 20px; box-sizing: border-box; }
+        .container { width: 100%; max-width: 600px; text-align: center; }
+        .main-title { font-size: 3rem; font-weight: 700; background: var(--primary-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; margin-bottom: 10px; }
+        .card { background-color: #fff; padding: 30px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); text-align: left; margin-bottom: 25px; }
+        .card-header { display: flex; align-items: center; margin-bottom: 15px; font-size: 1.2rem; font-weight: 600; }
+        .card-header span { margin-right: 10px; }
+        textarea, input[type="url"] { width: 100%; border: 1px solid #e0e0e0; border-radius: 10px; padding: 15px; font-size: 1rem; font-family: 'Poppins', sans-serif; box-sizing: border-box; }
+        textarea { height: 150px; resize: vertical; }
+        input[type="url"] { margin-bottom: 15px; }
+        .summarize-btn { width: 100%; padding: 18px; border: none; border-radius: 12px; background: var(--primary-gradient); color: #fff; font-size: 1.1rem; font-weight: 600; cursor: pointer; transition: transform 0.2s ease; }
+        .summarize-btn:hover { transform: translateY(-2px); }
+        .length-options { display: flex; justify-content: center; gap: 15px; margin-bottom: 25px; }
+        .length-options label { background-color: #fff; padding: 10px 20px; border-radius: 20px; font-size: 0.9rem; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        .length-options input[type="radio"] { display: none; }
+        .length-options input[type="radio"]:checked + label { background: var(--primary-gradient); color: #fff; }
+        .loader { display: none; margin: 20px auto; border: 5px solid #e0e0e0; border-radius: 50%; border-top: 5px solid #8049de; width: 50px; height: 50px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        hr { border: none; border-top: 1px solid #e0e0e0; margin: 30px 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 class="main-title">AI Text Summarizer</h1>
+
+        <div class="length-options">
+            <input type="radio" id="short" name="summary_length" value="short">
+            <label for="short">Short</label>
+            <input type="radio" id="medium" name="summary_length" value="medium" checked>
+            <label for="medium">Medium</label>
+            <input type="radio" id="long" name="summary_length" value="long">
+            <label for="long">Long</label>
+        </div>
+        
+        <div class="card">
+            <div class="card-header"><span>📝</span><h3>Paste Text</h3></div>
+            <textarea id="article-input" placeholder="Paste your text here..."></textarea>
+            <button class="summarize-btn" onclick="getSummaryFromText()">Summarize Text</button>
+        </div>
+
+        <hr>
+
+        <div class="card">
+            <div class="card-header"><span>🔗</span><h3>Summarize from URL</h3></div>
+            <input type="url" id="article-url" placeholder="https://example.com/article">
+            <button class="summarize-btn" onclick="getSummaryFromUrl()">Summarize from URL</button>
+        </div>
+        
+        <div id="loader" class="loader"></div>
+        
+        <div id="summary-card" class="card" style="display: none; margin-top: 30px;">
+             <div class="card-header"><span>📄</span><h3>Generated Summary</h3></div>
+            <p id="summary-output" style="line-height: 1.6;"></p>
+        </div>
+    </div>
+
+    <script>
+        function getSelectedLength() {
+            return document.querySelector('input[name="summary_length"]:checked').value;
+        }
+
+        async function handleSummarize(endpoint, payload) {
+            const summaryCard = document.getElementById('summary-card');
+            const summaryOutput = document.getElementById('summary-output');
+            const loader = document.getElementById('loader');
+            const buttons = document.querySelectorAll('.summarize-btn');
+
+            loader.style.display = 'block';
+            buttons.forEach(btn => btn.disabled = true);
+            summaryCard.style.display = 'none';
+
+            try {
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || "Something went wrong.");
+                summaryOutput.textContent = data.summary;
+            } catch (error) {
+                summaryOutput.textContent = `Error: ${error.message}`;
+            } finally {
+                loader.style.display = 'none';
+                buttons.forEach(btn => btn.disabled = false);
+                summaryCard.style.display = 'block';
+            }
+        }
+
+        function getSummaryFromText() {
+            const articleText = document.getElementById('article-input').value;
+            if (articleText.trim().length < 50) {
+                alert("Please paste an article with at least 50 characters.");
+                return;
+            }
+            const payload = {
+                article_text: articleText,
+                length: getSelectedLength()
+            };
+            handleSummarize('/summarize', payload);
+        }
+
+        function getSummaryFromUrl() {
+            const articleUrl = document.getElementById('article-url').value;
+            if (!articleUrl.startsWith('http')) {
+                alert("Please enter a valid URL (e.g., https://...).");
+                return;
+            }
+            const payload = {
+                article_url: articleUrl,
+                length: getSelectedLength()
+            };
+            handleSummarize('/summarize-url', payload);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+# Virtual Environment
+.venv/
+
+# Python cache
+__pycache__/
+
+# Trained Model Folder
+bart-cnn-finetuned-final/
+
+# VS Code settings
+.vscode/
